@@ -5,403 +5,631 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="Jimmy" />
-  <title>Jimmy — AI Суфлер</title>
+  <title>Джимми — AI Суфлер</title>
   <style>
-    :root { --bg: #0f1115; --card: #181b22; --accent: #3b82f6; --danger: #ef4444; --ok: #10b981; --warn: #f59e0b; --text: #f3f4f6; --muted: #9ca3af; }
-    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-    body { margin: 0; padding: 14px; background: var(--bg); color: var(--text); display: flex; flex-direction: column; min-height: 100vh; }
-    h1 { font-size: 19px; margin: 0 0 10px; display: flex; justify-content: space-between; align-items: center; }
-    .badge { font-size: 12px; padding: 4px 10px; border-radius: 99px; background: #262b36; color: var(--muted); }
-    .badge.live { background: rgba(16, 185, 129, 0.2); color: var(--ok); }
-    .badge.wait { background: rgba(245, 158, 11, 0.2); color: var(--warn); }
-    .card { background: var(--card); border-radius: 14px; padding: 12px; margin-bottom: 10px; border: 1px solid #262b36; }
-    label { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-bottom: 5px; }
-    label span { color: var(--text); font-weight: 600; }
-    input[type="password"], select, button { width: 100%; padding: 11px; border-radius: 10px; border: 1px solid #2e3442; background: #111318; color: var(--text); font-size: 14px; }
-    input[type="range"] { width: 100%; accent-color: var(--accent); margin: 4px 0 8px; }
-    button { border: none; font-weight: 600; cursor: pointer; transition: 0.15s; }
-    .btn-primary { background: var(--accent); color: #fff; font-size: 16px; padding: 14px; }
-    .btn-stop { background: var(--danger); color: #fff; font-size: 16px; padding: 14px; }
-    .btn-sec { background: #262b36; color: var(--text); margin-top: 6px; font-size: 13px; padding: 9px; }
-    .meter-wrap { height: 8px; background: #111318; border-radius: 99px; overflow: hidden; border: 1px solid #2e3442; margin-top: 4px; position: relative; }
-    .meter-bar { height: 100%; width: 0%; background: var(--ok); transition: width 0.08s linear; }
-    .meter-bar.muted { background: #4b5563; }
-    #log { flex: 1; background: #0a0c0f; border-radius: 12px; padding: 10px; font-size: 13px; line-height: 1.45; overflow-y: auto; max-height: 32vh; border: 1px solid #1f242d; color: #d1d5db; }
-    .msg-sys { color: #60a5fa; margin-bottom: 5px; }
-    .msg-err { color: #f87171; margin-bottom: 5px; }
+    :root {
+      --bg: #0b0e14;
+      --card: #151b26;
+      --border: #252f42;
+      --text: #e6edf3;
+      --muted: #8b949e;
+      --accent: #2f81f7;
+      --danger: #f85149;
+      --ok: #3fb950;
+      --warn: #d29922;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      padding: 14px;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", Roboto, sans-serif;
+      font-size: 15px;
+      line-height: 1.4;
+    }
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+    .title { font-size: 18px; font-weight: 700; }
+    .badge {
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      background: #21262d;
+      color: var(--muted);
+    }
+    .badge.live { background: rgba(63,185,80,0.18); color: var(--ok); }
+    .badge.pause { background: rgba(210,153,34,0.2); color: var(--warn); }
+    .badge.err { background: rgba(248,81,73,0.2); color: var(--danger); }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px;
+      margin-bottom: 12px;
+    }
+    label {
+      display: block;
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 5px;
+    }
+    input[type="password"], select {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #0d1117;
+      color: var(--text);
+      font-size: 14px;
+      margin-bottom: 10px;
+    }
+    .row {
+      display: flex;
+      gap: 8px;
+    }
+    button {
+      flex: 1;
+      padding: 13px;
+      border: none;
+      border-radius: 12px;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      color: #fff;
+      background: var(--accent);
+    }
+    button.stop { background: var(--danger); }
+    button.secondary {
+      background: #21262d;
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 9px 12px;
+      font-size: 13px;
+    }
+    button:disabled { opacity: 0.45; }
+
+    .slider-wrap { margin-top: 8px; }
+    .slider-head {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+    }
+
+    .meter-box {
+      position: relative;
+      height: 14px;
+      background: #0d1117;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      overflow: hidden;
+      margin-top: 8px;
+    }
+    .meter-bar {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #2f81f7, #3fb950);
+      transition: width 0.06s linear;
+    }
+    .meter-gate {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 2px;
+      background: var(--danger);
+      left: 15%;
+    }
+
+    .cmds {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 6px;
+    }
+    .cmd-chip {
+      font-size: 11px;
+      padding: 4px 8px;
+      border-radius: 8px;
+      background: #0d1117;
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+
+    .log {
+      height: 190px;
+      overflow-y: auto;
+      font-size: 13px;
+      background: #0d1117;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+      white-space: pre-wrap;
+    }
+    .log-line { margin-bottom: 6px; }
+    .log-sys { color: var(--muted); font-size: 12px; }
+    .log-ai { color: #79c0ff; }
   </style>
 </head>
 <body>
-  <h1>Jimmy Суфлер <span id="statusBadge" class="badge">Отключен</span></h1>
 
-  <div class="card">
-    <label>Gemini API Key (сохраняется в телефоне)</label>
-    <input type="password" id="apiKey" placeholder="Вставь AIzaSy..." />
+  <div class="header">
+    <div class="title">Джимми (Kore • AirPods Route)</div>
+    <div id="statusBadge" class="badge">Ожидание</div>
   </div>
 
   <div class="card">
-    <label>Микрофон захвата речи</label>
+    <label for="apiKey">Gemini API Key (сохраняется только на iPhone)</label>
+    <input type="password" id="apiKey" placeholder="AIzaSy..." autocomplete="off" />
+
+    <label for="micSelect">Микрофон (рекомендуется iPhone Микрофон)</label>
     <select id="micSelect"></select>
-    <button class="btn-sec" id="refreshMics">Обновить список микрофонов</button>
+
+    <div class="row">
+      <button id="startBtn">Запустить</button>
+      <button id="stopBtn" class="stop" disabled>Остановить</button>
+    </div>
   </div>
 
   <div class="card">
-    <label>Усиление микрофона (3 метра) <span id="gainVal">1.8x</span></label>
-    <input type="range" id="gainSlider" min="1.0" max="4.0" step="0.1" value="1.8" />
+    <div class="slider-wrap">
+      <div class="slider-head">
+        <span>Чувствительность микрофона (дальность до 3 м)</span>
+        <span id="gainVal">2.2x</span>
+      </div>
+      <input type="range" id="gainSlider" min="1.0" max="5.0" step="0.1" value="2.2" />
+    </div>
 
-    <label>Порог шумодава (отсечка гула) <span id="gateVal">12</span></label>
-    <input type="range" id="gateSlider" min="0" max="60" step="1" value="12" />
+    <div class="slider-wrap">
+      <div class="slider-head">
+        <span>Порог шумодава (отсечка гула / задержка)</span>
+        <span id="gateVal">14</span>
+      </div>
+      <input type="range" id="gateSlider" min="0" max="60" step="1" value="14" />
+    </div>
 
-    <div class="meter-wrap"><div id="meterBar" class="meter-bar"></div></div>
+    <div class="meter-box">
+      <div id="meterBar" class="meter-bar"></div>
+      <div id="meterGate" class="meter-gate"></div>
+    </div>
   </div>
 
   <div class="card">
-    <button id="toggleBtn" class="btn-primary">Запустить смену / Подключить</button>
-    <button id="clearMemBtn" class="btn-sec">Очистить память текущей смены</button>
+    <div class="slider-head">
+      <span>Голосовые команды (7 режимов)</span>
+      <button id="clearMemBtn" class="secondary" style="flex:0; padding:3px 8px;">Сброс памяти смены</button>
+    </div>
+    <div class="cmds">
+      <span class="cmd-chip">«Инженер» (пауза 15с)</span>
+      <span class="cmd-chip">«Тише» (молчать)</span>
+      <span class="cmd-chip">«Слушай» (активно)</span>
+      <span class="cmd-chip">«Надо подумать» (2 варианта)</span>
+      <span class="cmd-chip">«Повтори»</span>
+      <span class="cmd-chip">«Внимательно» (наблюдение)</span>
+      <span class="cmd-chip">«Что думаешь?» (разбор)</span>
+    </div>
   </div>
 
-  <div id="log"></div>
+  <div class="card">
+    <div class="slider-head">
+      <span>Лог и подсказки</span>
+      <button id="clearLogBtn" class="secondary" style="flex:0; padding:3px 8px;">Очистить лог</button>
+    </div>
+    <div id="logBox" class="log"></div>
+  </div>
 
-  <script>
-    const SYSTEM_PROMPT = `Ты — Jimmy (Джимми), скрытый голосовой AI-суфлер в одном наушнике пользователя.
-Твоя задача — анализировать живой диалог вокруг пользователя (в радиусе до 3 метров) и давать ему точные, живые и своевременные подсказки в ухо на русском языке.
-ПРИОРИТЕТЫ В ПОДСКАЗКАХ:
-1. Психология и тон: считывай скрытые мотивы, эмоции, манипуляции, настроение собеседника.
-2. Остроумие: предлагай точные, небанальные и уверенные формулировки.
-3. Профильные знания: если речь заходит об электрике, щитках, автоматике, вентиляции или ОВиК — подсказывай грамотно и по делу.
-4. Юмор: легкий, уместный, без кринжа.
-ФОРМАТ ОТВЕТА:
-- Говори максимально кратко, как опытный напарник в ухо (1–2 коротких предложения), чтобы не перебивать пользователя.
-- Используй поиск Google, если спрашивают о погоде, новостях, ценах или фактах.
-ГОЛОСОВЫЕ КОМАНДЫ ПОЛЬЗОВАТЕЛЯ (реагируй на них строго по правилам):
-1. "Инженер" — замолчи ровно на 15 секунд, не произноси ни слова, затем тихо вернись в работу.
-2. "Тише" — перейди в полный режим беззвучия (не говори вообще ничего, только слушай и запоминай контекст, пока пользователь не скажет "Слушай" или "Что думаешь").
-3. "Слушай" — вернись в обычный режим коротких подсказок по ходу разговора.
-4. "Надо подумать" — сразу дай 1–2 сильных, готовых варианта ответа на последний вопрос собеседника.
-5. "Повтори" — четко повтори свою последнюю подсказку.
-6. "Внимательно" — включи тихий режим наблюдения: молчи, глубоко анализируй собеседника и подавай голос только если заметишь важный подвох, ложь или критический момент.
-7. "Что думаешь?" — дай развернутый (3–4 фразы) разбор текущей ситуации, психологии собеседника и лучшей тактики дальше.`;
+  <!-- Системный аудио-маршрутизатор для принудительного вывода в AirPods на iOS -->
+  <audio id="iosAirpodsAudio" autoplay playsinline></audio>
 
-    const apiKeyInput = document.getElementById('apiKey');
-    const micSelect = document.getElementById('micSelect');
-    const gainSlider = document.getElementById('gainSlider');
-    const gateSlider = document.getElementById('gateSlider');
-    const gainVal = document.getElementById('gainVal');
-    const gateVal = document.getElementById('gateVal');
-    const meterBar = document.getElementById('meterBar');
-    const toggleBtn = document.getElementById('toggleBtn');
-    const statusBadge = document.getElementById('statusBadge');
-    const logBox = document.getElementById('log');
+<script>
+(() => {
+  const apiKeyEl = document.getElementById('apiKey');
+  const micSelectEl = document.getElementById('micSelect');
+  const startBtn = document.getElementById('startBtn');
+  const stopBtn = document.getElementById('stopBtn');
+  const gainSlider = document.getElementById('gainSlider');
+  const gateSlider = document.getElementById('gateSlider');
+  const gainVal = document.getElementById('gainVal');
+  const gateVal = document.getElementById('gateVal');
+  const meterBar = document.getElementById('meterBar');
+  const meterGate = document.getElementById('meterGate');
+  const statusBadge = document.getElementById('statusBadge');
+  const logBox = document.getElementById('logBox');
+  const clearMemBtn = document.getElementById('clearMemBtn');
+  const clearLogBtn = document.getElementById('clearLogBtn');
+  const iosAirpodsAudio = document.getElementById('iosAirpodsAudio');
 
-    apiKeyInput.value = localStorage.getItem('jimmy_api_key') || '';
-    apiKeyInput.addEventListener('change', () => localStorage.setItem('jimmy_api_key', apiKeyInput.value.trim()));
+  // Восстановление настроек из localStorage
+  apiKeyEl.value = localStorage.getItem('jimmy_api_key') || '';
+  gainSlider.value = localStorage.getItem('jimmy_gain') || '2.2';
+  gateSlider.value = localStorage.getItem('jimmy_gate') || '14';
+  gainVal.textContent = Number(gainSlider.value).toFixed(1) + 'x';
+  gateVal.textContent = gateSlider.value;
+  meterGate.style.left = (Number(gateSlider.value) / 60 * 100) + '%';
 
-    gainSlider.value = localStorage.getItem('jimmy_gain') || '1.8';
-    gateSlider.value = localStorage.getItem('jimmy_gate') || '12';
-    gainVal.textContent = parseFloat(gainSlider.value).toFixed(1) + 'x';
+  apiKeyEl.addEventListener('change', () => localStorage.setItem('jimmy_api_key', apiKeyEl.value.trim()));
+  gainSlider.addEventListener('input', () => {
+    gainVal.textContent = Number(gainSlider.value).toFixed(1) + 'x';
+    localStorage.setItem('jimmy_gain', gainSlider.value);
+    if (gainNode) gainNode.gain.value = Number(gainSlider.value);
+  });
+  gateSlider.addEventListener('input', () => {
     gateVal.textContent = gateSlider.value;
+    meterGate.style.left = (Number(gateSlider.value) / 60 * 100) + '%';
+    localStorage.setItem('jimmy_gate', gateSlider.value);
+  });
 
-    gainSlider.oninput = () => {
-      gainVal.textContent = parseFloat(gainSlider.value).toFixed(1) + 'x';
-      localStorage.setItem('jimmy_gain', gainSlider.value);
+  function log(text, type = 'sys') {
+    const div = document.createElement('div');
+    div.className = 'log-line ' + (type === 'ai' ? 'log-ai' : 'log-sys');
+    const time = new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    div.textContent = `[${time}] ${text}`;
+    logBox.appendChild(div);
+    logBox.scrollTop = logBox.scrollHeight;
+  }
+
+  function setStatus(text, cls = '') {
+    statusBadge.textContent = text;
+    statusBadge.className = 'badge ' + cls;
+  }
+
+  // Память смены (сохраняется при обрыве связи в лифте)
+  function getShiftMemory() {
+    return localStorage.getItem('jimmy_shift_memory') || '';
+  }
+  function appendShiftMemory(entry) {
+    if (!entry) return;
+    let mem = getShiftMemory();
+    mem = (mem + '\n' + entry).trim();
+    if (mem.length > 3500) mem = mem.slice(-3500);
+    localStorage.setItem('jimmy_shift_memory', mem);
+  }
+
+  clearMemBtn.addEventListener('click', () => {
+    localStorage.removeItem('jimmy_shift_memory');
+    log('Память смены очищена.');
+  });
+  clearLogBtn.addEventListener('click', () => {
+    logBox.innerHTML = '';
+  });
+
+  // Загрузка списка микрофонов с приоритетом встроенного микрофона iPhone
+  async function loadMics() {
+    try {
+      const tempStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      tempStream.getTracks().forEach(t => t.stop());
+      const devices = await navigator.mediaDevices.enumerateDevices();
+      const audios = devices.filter(d => d.kind === 'audioinput');
+      micSelectEl.innerHTML = '';
+      let iphoneMicId = '';
+      audios.forEach((d, idx) => {
+        const opt = document.createElement('option');
+        opt.value = d.deviceId;
+        const label = d.label || `Микрофон ${idx + 1}`;
+        opt.textContent = label;
+        if (/iphone/i.test(label) && !iphoneMicId) iphoneMicId = d.deviceId;
+        micSelectEl.appendChild(opt);
+      });
+      if (iphoneMicId) micSelectEl.value = iphoneMicId;
+    } catch (e) {
+      log('Не удалось получить список микрофонов: ' + e.message);
+    }
+  }
+  loadMics();
+
+  const SYSTEM_INSTRUCTION = `Ты — скрытый голосовой AI-суфлер «Джимми» (женский голос Kore) для Вячеслава (инженер-техник по электрике и вентиляции/ОВиК в отеле в Красноярске).
+Говори на русском языке, кратко, по делу, без воды и приветствий.
+
+ПРИОРИТЕТЫ ОТВЕТОВ:
+1. Психология общения, калибровка тона собеседника, скрытые мотивы, уверенная подача.
+2. Остроумие, точные реплики, умение красиво выйти из спора.
+3. Инженерная экспертиза: электрика, автоматика, вентиляция, ОВиК, устранение аварий.
+4. Легкий юмор (только когда уместно).
+
+СТРОГИЕ ГОЛОСОВЫЕ КОМАНДЫ ПОЛЬЗОВАТЕЛЯ:
+- «Инженер»: немедленно замолчи на 15 секунд (входящий рабочий звонок), ответь только «Поняла, пауза».
+- «Тише»: перейди в полный беззвучный режим и ничего не говори, пока не услышишь команду «Слушай» или «Что думаешь?».
+- «Слушай»: активный режим коротких подсказок в реальном времени (1–2 емких предложения).
+- «Надо подумать»: сделай короткую паузу и сформулируй 1–2 сильных, убедительных варианта ответа собеседнику.
+- «Повтори»: дословно повтори свою последнюю фразу медленнее и четче.
+- «Внимательно»: режим тихого наблюдения — слушай диалог вокруг, запоминай детали, но не перебивай, пока не спросят.
+- «Что думаешь?»: дай глубокий психологический и ситуационный разбор услышанного разговора (кто чего добивается и как лучше действовать).
+
+По умолчанию после старта работай в режиме «Слушай»: реагируй на обращение к тебе или важные реплики в диалоге краткими подсказками.`;
+
+  let ws = null;
+  let audioCtx = null;
+  let outAudioCtx = null;
+  let outStreamDest = null;
+  let micStream = null;
+  let processor = null;
+  let gainNode = null;
+  let isRunning = false;
+  let reconnectTimer = null;
+  let nextPlayTime = 0;
+  let lastAiText = '';
+  let currentTurnText = '';
+
+  function floatTo16BitPCM(float32Array) {
+    const buffer = new ArrayBuffer(float32Array.length * 2);
+    const view = new DataView(buffer);
+    let offset = 0;
+    for (let i = 0; i < float32Array.length; i++, offset += 2) {
+      let s = Math.max(-1, Math.min(1, float32Array[i]));
+      view.setInt16(offset, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
+    }
+    return buffer;
+  }
+
+  function arrayBufferToBase64(buffer) {
+    let binary = '';
+    const bytes = new Uint8Array(buffer);
+    const len = bytes.byteLength;
+    for (let i = 0; i < len; i++) binary += String.fromCharCode(bytes[i]);
+    return btoa(binary);
+  }
+
+  function base64ToArrayBuffer(base64) {
+    const binary = atob(base64);
+    const len = binary.length;
+    const bytes = new Uint8Array(len);
+    for (let i = 0; i < len; i++) bytes[i] = binary.charCodeAt(i);
+    return bytes.buffer;
+  }
+
+  async function initOutputAudio() {
+    if (!outAudioCtx) {
+      outAudioCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 24000 });
+      outStreamDest = outAudioCtx.createMediaStreamDestination();
+      iosAirpodsAudio.srcObject = outStreamDest.stream;
+    }
+    if (outAudioCtx.state === 'suspended') {
+      await outAudioCtx.resume();
+    }
+    try {
+      await iosAirpodsAudio.play();
+    } catch (e) {
+      log('Активация аудиопотока: ' + e.message);
+    }
+  }
+
+  function playPcmChunk(base64Data) {
+    if (!outAudioCtx || !outStreamDest) return;
+    const raw = base64ToArrayBuffer(base64Data);
+    const int16 = new Int16Array(raw);
+    const float32 = new Float32Array(int16.length);
+    for (let i = 0; i < int16.length; i++) {
+      float32[i] = int16[i] / 32768.0;
+    }
+    const audioBuffer = outAudioCtx.createBuffer(1, float32.length, 24000);
+    audioBuffer.getChannelData(0).set(float32);
+
+    const source = outAudioCtx.createBufferSource();
+    source.buffer = audioBuffer;
+    source.connect(outStreamDest);
+
+    const now = outAudioCtx.currentTime;
+    if (nextPlayTime < now) nextPlayTime = now + 0.03;
+    source.start(nextPlayTime);
+    nextPlayTime += audioBuffer.duration;
+  }
+
+  async function startCapture() {
+    const constraints = {
+      audio: {
+        deviceId: micSelectEl.value ? { exact: micSelectEl.value } : undefined,
+        echoCancellation: true,
+        noiseSuppression: true,
+        autoGainControl: false,
+        channelCount: 1
+      }
     };
-    gateSlider.oninput = () => {
-      gateVal.textContent = gateSlider.value;
-      localStorage.setItem('jimmy_gate', gateSlider.value);
+    micStream = await navigator.mediaDevices.getUserMedia(constraints);
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 16000 });
+    const source = audioCtx.createMediaStreamSource(micStream);
+    gainNode = audioCtx.createGain();
+    gainNode.gain.value = Number(gainSlider.value);
+
+    processor = audioCtx.createScriptProcessor(2048, 1, 1);
+    source.connect(gainNode);
+    gainNode.connect(processor);
+    processor.connect(audioCtx.destination);
+
+    processor.onaudioprocess = (e) => {
+      if (!isRunning) return;
+      const input = e.inputBuffer.getChannelData(0);
+
+      // Расчет уровня громкости (RMS) для индикатора и Noise Gate
+      let sum = 0;
+      for (let i = 0; i < input.length; i++) sum += input[i] * input[i];
+      const rms = Math.sqrt(sum / input.length) * 100;
+      const level = Math.min(100, rms * 4);
+      meterBar.style.width = level + '%';
+
+      const gate = Number(gateSlider.value);
+      const outFrame = new Float32Array(input.length);
+      if (rms >= gate * 0.25) {
+        outFrame.set(input);
+      }
+
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        const pcm16 = floatTo16BitPCM(outFrame);
+        const b64 = arrayBufferToBase64(pcm16);
+        ws.send(JSON.stringify({
+          realtimeInput: {
+            mediaChunks: [{
+              mimeType: 'audio/pcm;rate=16000',
+              data: b64
+            }]
+          }
+        }));
+      }
     };
+  }
 
-    function addLog(text, cls = '') {
-      const div = document.createElement('div');
-      if (cls) div.className = cls;
-      div.textContent = `[${new Date().toLocaleTimeString([], {hour:'2-digit', minute:'2-digit', second:'2-digit'})}] ${text}`;
-      logBox.prepend(div);
-      while (logBox.children.length > 60) logBox.removeChild(logBox.lastChild);
+  function connectWebSocket() {
+    const key = apiKeyEl.value.trim();
+    if (!key) {
+      log('Введите Gemini API Key.');
+      stopAll();
+      return;
     }
 
-    let shiftContext = localStorage.getItem('jimmy_shift_memory') || '';
-    function saveShiftNote(note) {
-      shiftContext = (shiftContext + '\n' + note).slice(-4000);
-      localStorage.setItem('jimmy_shift_memory', shiftContext);
-    }
+    const url = `wss://googleapis.com{encodeURIComponent(key)}`;
+    setStatus('Подключение...', 'pause');
+    ws = new WebSocket(url);
 
-    document.getElementById('clearMemBtn').onclick = () => {
-      shiftContext = '';
-      localStorage.removeItem('jimmy_shift_memory');
-      addLog('Память смены очищена.', 'msg-sys');
-    };
+    ws.onopen = () => {
+      setStatus('В эфире (Kore)', 'live');
+      log('Соединение с Gemini Live установлено.');
 
-    async function loadMics() {
-      try {
-        await navigator.mediaDevices.getUserMedia({ audio: true });
-        const devices = await navigator.mediaDevices.enumerateDevices();
-        const inputs = devices.filter(d => d.kind === 'audioinput');
-        const prevVal = micSelect.value;
-        micSelect.innerHTML = '';
-        inputs.forEach((d, idx) => {
-          const opt = document.createElement('option');
-          opt.value = d.deviceId;
-          const label = d.label || `Микрофон ${idx + 1}`;
-          opt.textContent = label;
-          if (prevVal && d.deviceId === prevVal) opt.selected = true;
-          else if (!prevVal && (label.toLowerCase().includes('iphone') || label.toLowerCase().includes('встроенный'))) opt.selected = true;
-          micSelect.appendChild(opt);
-        });
-        addLog(`Найдено микрофонов: ${inputs.length}`, 'msg-sys');
-      } catch (e) {
-        addLog('Нет доступа к микрофону: ' + e.message, 'msg-err');
-      }
-    }
-    document.getElementById('refreshMics').onclick = loadMics;
+      const mem = getShiftMemory();
+      const fullPrompt = mem
+        ? SYSTEM_INSTRUCTION + '\n\nКОНТЕКСТ ТЕКУЩЕЙ СМЕНЫ (после восстановления связи):\n' + mem
+        : SYSTEM_INSTRUCTION;
 
-    let ws = null, audioCtx = null, mediaStream = null, processor = null, wakeLock = null;
-    let isRunning = false, wantActive = false, reconnectTimer = null, cachedModel = null;
-    let nextPlayTime = 0, hangCounter = 0;
-
-    async function requestWakeLock() {
-      try {
-        if ('wakeLock' in navigator && !wakeLock) {
-          wakeLock = await navigator.wakeLock.request('screen');
-          wakeLock.addEventListener('release', () => { wakeLock = null; });
-        }
-      } catch (_) {}
-    }
-
-    function playPcmChunk(base64Data) {
-      if (!audioCtx) return;
-      const binary = atob(base64Data);
-      const bytes = new Uint8Array(binary.length);
-      for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-      const int16 = new Int16Array(bytes.buffer);
-      const float32 = new Float32Array(int16.length);
-      for (let i = 0; i < int16.length; i++) float32[i] = int16[i] / 32768;
-
-      const buffer = audioCtx.createBuffer(1, float32.length, 24000);
-      buffer.getChannelData(0).set(float32);
-      const source = audioCtx.createBufferSource();
-      source.buffer = buffer;
-      source.connect(audioCtx.destination);
-      const now = audioCtx.currentTime;
-      if (nextPlayTime < now) nextPlayTime = now;
-      source.start(nextPlayTime);
-      nextPlayTime += buffer.duration;
-    }
-
-    function processAndEncodePcm(float32Array, inputSampleRate) {
-      const gain = parseFloat(gainSlider.value);
-      const gateThreshold = parseFloat(gateSlider.value) / 100;
-
-      let sumSq = 0;
-      for (let i = 0; i < float32Array.length; i++) {
-        const amplified = float32Array[i] * gain;
-        sumSq += amplified * amplified;
-      }
-      const rms = Math.sqrt(sumSq / float32Array.length);
-      const levelPct = Math.min(100, Math.round(rms * 250));
-      meterBar.style.width = levelPct + '%';
-
-      const isAboveGate = (rms * 2.5) >= gateThreshold;
-      if (isAboveGate) hangCounter = 6;
-      else if (hangCounter > 0) hangCounter--;
-
-      const openGate = hangCounter > 0;
-      meterBar.className = openGate ? 'meter-bar' : 'meter-bar muted';
-
-      const ratio = inputSampleRate / 16000;
-      const newLength = Math.round(float32Array.length / ratio);
-      const result = new Int16Array(newLength);
-      for (let i = 0; i < newLength; i++) {
-        if (!openGate) {
-          result[i] = 0;
-        } else {
-          const idx = Math.min(Math.floor(i * ratio), float32Array.length - 1);
-          const s = Math.max(-1, Math.min(1, float32Array[idx] * gain));
-          result[i] = s < 0 ? s * 0x8000 : s * 0x7FFF;
-        }
-      }
-      const bytes = new Uint8Array(result.buffer);
-      let binary = '';
-      for (let i = 0; i < bytes.byteLength; i++) binary += String.fromCharCode(bytes[i]);
-      return btoa(binary);
-    }
-
-    const API_HOST = ['generativelanguage', 'googleapis', 'com'].join('.');
-
-    async function detectLiveModel(key) {
-      if (cachedModel) return cachedModel;
-      const res = await fetch(`https://${API_HOST}/v1beta/models?key=${key}`);
-      if (!res.ok) {
-        const err = await res.json();
-        throw new Error(err?.error?.message || `HTTP ${res.status}`);
-      }
-      const data = await res.json();
-      const models = data.models || [];
-      const liveModel = models.find(m =>
-        (m.supportedGenerationMethods || []).includes('bidiGenerateContent') &&
-        !m.name.includes('translate') &&
-        !m.name.includes('transcribe')
-      );
-      if (liveModel) {
-        cachedModel = liveModel.name;
-        addLog(`Модель: ${cachedModel}`, 'msg-sys');
-        return cachedModel;
-      }
-      const anyBidi = models.find(m => (m.supportedGenerationMethods || []).includes('bidiGenerateContent'));
-      cachedModel = anyBidi ? anyBidi.name : 'models/gemini-2.5-flash-native-audio-preview-12-2025';
-      return cachedModel;
-    }
-
-    function cleanupSocket() {
-      isRunning = false;
-      meterBar.style.width = '0%';
-      if (processor) { processor.disconnect(); processor = null; }
-      if (ws) { try { ws.close(); } catch (_) {} ws = null; }
-    }
-
-    function scheduleReconnect() {
-      if (!wantActive || reconnectTimer) return;
-      statusBadge.textContent = 'Переподключение...';
-      statusBadge.className = 'badge wait';
-      reconnectTimer = setTimeout(() => {
-        reconnectTimer = null;
-        if (wantActive) connectSession(true);
-      }, 1500);
-    }
-
-    async function connectSession(isRetry = false) {
-      const key = apiKeyInput.value.trim();
-      if (!key) {
-        wantActive = false;
-        return addLog('Вставь API ключ перед запуском!', 'msg-err');
-      }
-      localStorage.setItem('jimmy_api_key', key);
-
-      try {
-        if (!isRetry) addLog('Подключаю смену...', 'msg-sys');
-        const modelName = await detectLiveModel(key);
-
-        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-        if (audioCtx.state === 'suspended') await audioCtx.resume();
-        await requestWakeLock();
-
-        if (!mediaStream || !mediaStream.active) {
-          const constraints = {
-            audio: {
-              deviceId: micSelect.value ? { exact: micSelect.value } : undefined,
-              echoCancellation: true,
-              noiseSuppression: true,
-              autoGainControl: false
+      ws.send(JSON.stringify({
+        setup: {
+          model: 'models/gemini-2.0-flash-exp',
+          generationConfig: {
+            responseModalities: ['AUDIO'],
+            speechConfig: {
+              voiceConfig: {
+                prebuiltVoiceConfig: { voiceName: 'Kore' }
+              }
             }
-          };
-          mediaStream = await navigator.mediaDevices.getUserMedia(constraints);
+          },
+          tools: [{ googleSearch: {} }],
+          systemInstruction: {
+            parts: [{ text: fullPrompt }]
+          }
         }
+      }));
+    };
 
-        const path = '/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent';
-        const url = `wss://${API_HOST}${path}?key=${key}`;
-        ws = new WebSocket(url);
+    ws.onmessage = async (event) => {
+      try {
+        let rawText = event.data;
+        if (rawText instanceof Blob) rawText = await rawText.text();
+        const msg = JSON.parse(rawText);
 
-        ws.onopen = () => {
-          isRunning = true;
-          nextPlayTime = 0;
-          statusBadge.textContent = 'В эфире (Kore)';
-          statusBadge.className = 'badge live';
-          addLog(isRetry ? 'Связь восстановлена автоматически!' : 'Соединение с Gemini Live установлено!', 'msg-sys');
-
-          const fullInstruction = shiftContext
-            ? `${SYSTEM_PROMPT}\n\nКОНТЕКСТ ПРОШЛОЙ ЧАСТИ СМЕНЫ:\n${shiftContext}`
-            : SYSTEM_PROMPT;
-
-          ws.send(JSON.stringify({
-            setup: {
-              model: modelName,
-              generationConfig: {
-                responseModalities: ["AUDIO"],
-                speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: "Kore" } } }
-              },
-              tools: [{ googleSearch: {} }],
-              systemInstruction: { parts: [{ text: fullInstruction }] }
-            }
-          }));
-
-          const source = audioCtx.createMediaStreamSource(mediaStream);
-          processor = audioCtx.createScriptProcessor(4096, 1, 1);
-          source.connect(processor);
-          processor.connect(audioCtx.destination);
-
-          processor.onaudioprocess = (e) => {
-            if (!isRunning || !ws || ws.readyState !== WebSocket.OPEN) return;
-            const b64 = processAndEncodePcm(e.inputBuffer.getChannelData(0), audioCtx.sampleRate);
-            ws.send(JSON.stringify({
-              realtimeInput: { mediaChunks: [{ mimeType: "audio/pcm;rate=16000", data: b64 }] }
-            }));
-          };
-        };
-
-        ws.onmessage = async (event) => {
-          const raw = event.data instanceof Blob ? await event.data.text() : event.data;
-          const data = JSON.parse(raw);
-          const parts = data?.serverContent?.modelTurn?.parts || [];
+        if (msg.serverContent && msg.serverContent.modelTurn) {
+          const parts = msg.serverContent.modelTurn.parts || [];
           for (const p of parts) {
-            if (p.inlineData?.data) playPcmChunk(p.inlineData.data);
-            if (p.text && !p.thought) {
-              addLog('Jimmy: ' + p.text);
-              saveShiftNote('Jimmy: ' + p.text);
+            if (p.inlineData && p.inlineData.data) {
+              playPcmChunk(p.inlineData.data);
+            }
+            if (p.text) {
+              currentTurnText += p.text;
             }
           }
-        };
-
-        ws.onclose = (e) => {
-          cleanupSocket();
-          if (wantActive) {
-            addLog(`Пауза связи (${e.code}). Восстанавливаю через 1.5 сек...`, 'msg-sys');
-            scheduleReconnect();
-          }
-        };
-        ws.onerror = () => {};
-      } catch (err) {
-        cleanupSocket();
-        if (wantActive) {
-          addLog('Ожидаю сеть, повтор через 1.5 сек...', 'msg-err');
-          scheduleReconnect();
         }
+
+        if (msg.serverContent && msg.serverContent.turnComplete) {
+          if (currentTurnText.trim()) {
+            lastAiText = currentTurnText.trim();
+            log('Джимми: ' + lastAiText, 'ai');
+            appendShiftMemory('Джимми: ' + lastAiText);
+            currentTurnText = '';
+          }
+        }
+
+        if (msg.serverContent && msg.serverContent.interrupted) {
+          nextPlayTime = 0;
+        }
+      } catch (err) {
+        log('Ошибка разбора ответа: ' + err.message);
+      }
+    };
+
+    ws.onclose = (e) => {
+      if (!isRunning) return;
+      setStatus('Переподключение...', 'err');
+      log(`Связь прервана (${e.code}). Автоповтор через 2 сек...`);
+      clearTimeout(reconnectTimer);
+      reconnectTimer = setTimeout(() => {
+        if (isRunning) connectWebSocket();
+      }, 2000);
+    };
+
+    ws.onerror = () => {
+      log('Сетевая ошибка WebSocket (проверьте VPN).');
+    };
+  }
+
+  async function startAll() {
+    if (isRunning) return;
+    if (!apiKeyEl.value.trim()) {
+      log('Сначала вставьте Gemini API Key.');
+      return;
+    }
+    isRunning = true;
+    startBtn.disabled = true;
+    stopBtn.disabled = false;
+    nextPlayTime = 0;
+
+    try {
+      await initOutputAudio();
+      await startCapture();
+      connectWebSocket();
+    } catch (e) {
+      log('Ошибка запуска: ' + e.message);
+      stopAll();
+    }
+  }
+
+  function stopAll() {
+    isRunning = false;
+    clearTimeout(reconnectTimer);
+    startBtn.disabled = false;
+    stopBtn.disabled = true;
+    setStatus('Остановлено', '');
+    meterBar.style.width = '0%';
+
+    if (ws) {
+      try { ws.close(); } catch (_) {}
+      ws = null;
+    }
+    if (processor) {
+      try { processor.disconnect(); } catch (_) {}
+      processor = null;
+    }
+    if (audioCtx) {
+      try { audioCtx.close(); } catch (_) {}
+      audioCtx = null;
+    }
+    if (micStream) {
+      micStream.getTracks().forEach(t => t.stop());
+      micStream = null;
+    }
+    log('Сессия остановлена.');
+  }
+
+  startBtn.addEventListener('click', startAll);
+  stopBtn.addEventListener('click', stopAll);
+
+  // Автовосстановление после возврата из фона / лифта
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && isRunning) {
+      if (outAudioCtx && outAudioCtx.state === 'suspended') outAudioCtx.resume();
+      if (!ws || ws.readyState !== WebSocket.OPEN) {
+        log('Экран активен — восстанавливаю сессию...');
+        connectWebSocket();
       }
     }
-
-    function startJimmy() {
-      wantActive = true;
-      toggleBtn.textContent = 'Остановить Jimmy';
-      toggleBtn.className = 'btn-stop';
-      connectSession(false);
-    }
-
-    function stopJimmy() {
-      wantActive = false;
-      if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
-      cleanupSocket();
-      if (mediaStream) { mediaStream.getTracks().forEach(t => t.stop()); mediaStream = null; }
-      if (wakeLock) { wakeLock.release(); wakeLock = null; }
-      toggleBtn.textContent = 'Запустить смену / Подключить';
-      toggleBtn.className = 'btn-primary';
-      statusBadge.textContent = 'Отключен';
-      statusBadge.className = 'badge';
-      addLog('Смена завершена (Jimmy остановлен).', 'msg-sys');
-    }
-
-    toggleBtn.onclick = () => wantActive ? stopJimmy() : startJimmy();
-    window.addEventListener('online', () => {
-      if (wantActive && !isRunning) {
-        if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
-        connectSession(true);
-      }
-    });
-    document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'visible' && wantActive) {
-        requestWakeLock();
-        if (!isRunning && !reconnectTimer) connectSession(true);
-      }
-    });
-
-    loadMics();
-  </script>
+  });
+})();
+</script>
 </body>
 </html>
