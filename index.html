@@ -147,7 +147,7 @@
     };
 
     let wantActive = false;
-    let mode = 'ACTIVE'; // ACTIVE | MUTE | WATCH
+    let mode = 'ACTIVE';
     let pauseUntil = 0;
     let lastAdvice = '';
     let recognition = null;
@@ -174,9 +174,11 @@
         const flash = models.find(m =>
           (m.supportedGenerationMethods || []).includes('generateContent') &&
           m.name.includes('flash') &&
+          !m.name.includes('tts') &&
           !m.name.includes('audio') &&
           !m.name.includes('image') &&
-          !m.name.includes('lite')
+          !m.name.includes('lite') &&
+          !m.name.includes('robotics')
         );
         cachedTextModel = flash ? flash.name : 'models/gemini-2.5-flash';
       } catch (_) {
@@ -248,7 +250,6 @@
       const lower = text.toLowerCase();
       addLog('Услышано: ' + text, 'msg-heard');
 
-      // 1. "Инженер" — пауза 15 секунд
       if (lower.includes('инженер')) {
         pauseUntil = Date.now() + 15000;
         window.speechSynthesis.cancel();
@@ -258,7 +259,6 @@
         return;
       }
 
-      // 2. "Тише" — полный мьют до "Слушай" или "Что думаешь"
       if (lower === 'тише' || lower.startsWith('тише ') || lower.endsWith(' тише')) {
         mode = 'MUTE';
         window.speechSynthesis.cancel();
@@ -267,7 +267,6 @@
         return;
       }
 
-      // 3. "Слушай" — возврат в активный режим
       if (lower.includes('слушай')) {
         mode = 'ACTIVE';
         pauseUntil = 0;
@@ -277,14 +276,12 @@
         return;
       }
 
-      // 5. "Повтори"
       if (lower.includes('повтори')) {
         if (lastAdvice) speak(lastAdvice);
         else speak('Пока нечего повторять.');
         return;
       }
 
-      // 6. "Внимательно" — тихое наблюдение
       if (lower.includes('внимательно')) {
         mode = 'WATCH';
         updateBadge();
@@ -293,7 +290,6 @@
         return;
       }
 
-      // 4. "Надо подумать" — 1-2 сильных варианта ответа
       if (lower.includes('надо подумать')) {
         mode = 'ACTIVE';
         updateBadge();
@@ -301,7 +297,6 @@
         return;
       }
 
-      // 7. "Что думаешь" — глубокий разбор
       if (lower.includes('что думаешь')) {
         mode = 'ACTIVE';
         updateBadge();
@@ -344,7 +339,7 @@
       recognition.onstart = () => updateBadge();
 
       recognition.onresult = (event) => {
-        if (isSpeaking) return; // не слушаем собственный голос из динамика
+        if (isSpeaking) return;
         let interim = '';
         for (let i = event.resultIndex; i < event.results.length; i++) {
           const transcript = event.results[i][0].transcript;
