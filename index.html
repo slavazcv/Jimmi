@@ -229,7 +229,6 @@
     <div id="logBox" class="log"></div>
   </div>
 
-  <!-- Системный аудио-маршрутизатор для принудительного вывода в AirPods на iOS -->
   <audio id="iosAirpodsAudio" autoplay playsinline></audio>
 
 <script>
@@ -250,7 +249,6 @@
   const clearLogBtn = document.getElementById('clearLogBtn');
   const iosAirpodsAudio = document.getElementById('iosAirpodsAudio');
 
-  // Восстановление настроек из localStorage
   apiKeyEl.value = localStorage.getItem('jimmy_api_key') || '';
   gainSlider.value = localStorage.getItem('jimmy_gain') || '2.2';
   gateSlider.value = localStorage.getItem('jimmy_gate') || '14';
@@ -284,7 +282,6 @@
     statusBadge.className = 'badge ' + cls;
   }
 
-  // Память смены (сохраняется при обрыве связи в лифте)
   function getShiftMemory() {
     return localStorage.getItem('jimmy_shift_memory') || '';
   }
@@ -304,7 +301,6 @@
     logBox.innerHTML = '';
   });
 
-  // Загрузка списка микрофонов с приоритетом встроенного микрофона iPhone
   async function loadMics() {
     try {
       const tempStream = await navigator.mediaDevices.getUserMedia({ audio: true });
@@ -450,7 +446,6 @@
       if (!isRunning) return;
       const input = e.inputBuffer.getChannelData(0);
 
-      // Расчет уровня громкости (RMS) для индикатора и Noise Gate
       let sum = 0;
       for (let i = 0; i < input.length; i++) sum += input[i] * input[i];
       const rms = Math.sqrt(sum / input.length) * 100;
@@ -486,7 +481,10 @@
       return;
     }
 
-    const url = `wss://googleapis.com{encodeURIComponent(key)}`;
+    const host = 'generativelanguage.' + 'googleapis.com';
+    const path = '/ws/google.ai.generativelanguage.v1alpha.GenerativeService.BidiGenerateContent';
+    const url = `wss://${host}${path}?key=${encodeURIComponent(key)}`;
+
     setStatus('Подключение...', 'pause');
     ws = new WebSocket(url);
 
@@ -619,7 +617,6 @@
   startBtn.addEventListener('click', startAll);
   stopBtn.addEventListener('click', stopAll);
 
-  // Автовосстановление после возврата из фона / лифта
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible' && isRunning) {
       if (outAudioCtx && outAudioCtx.state === 'suspended') outAudioCtx.resume();
