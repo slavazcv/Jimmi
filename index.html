@@ -8,12 +8,13 @@
   <meta name="apple-mobile-web-app-title" content="Jimmy" />
   <title>Jimmy — AI Суфлер</title>
   <style>
-    :root { --bg: #0f1115; --card: #181b22; --accent: #3b82f6; --danger: #ef4444; --ok: #10b981; --text: #f3f4f6; --muted: #9ca3af; }
+    :root { --bg: #0f1115; --card: #181b22; --accent: #3b82f6; --danger: #ef4444; --ok: #10b981; --warn: #f59e0b; --text: #f3f4f6; --muted: #9ca3af; }
     * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
     body { margin: 0; padding: 16px; background: var(--bg); color: var(--text); display: flex; flex-direction: column; min-height: 100vh; }
     h1 { font-size: 20px; margin: 0 0 12px; display: flex; justify-content: space-between; align-items: center; }
     .badge { font-size: 12px; padding: 4px 10px; border-radius: 99px; background: #262b36; color: var(--muted); }
     .badge.live { background: rgba(16, 185, 129, 0.2); color: var(--ok); }
+    .badge.wait { background: rgba(245, 158, 11, 0.2); color: var(--warn); }
     .card { background: var(--card); border-radius: 14px; padding: 14px; margin-bottom: 12px; border: 1px solid #262b36; }
     label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 6px; }
     input, select, button { width: 100%; padding: 12px; border-radius: 10px; border: 1px solid #2e3442; background: #111318; color: var(--text); font-size: 15px; }
@@ -49,7 +50,7 @@
 
   <script>
     const SYSTEM_PROMPT = `Ты — Jimmy (Джимми), скрытый голосовой AI-суфлер в одном наушнике пользователя.
-Твоя задача — анализировать живой диалог вокруг пользователя (в радиусе до 3 метров) и давать ему точные, живые и своевременные подсказки в ухо.
+Твоя задача — анализировать живой диалог вокруг пользователя (в радиусе до 3 метров) и давать ему точные, живые и своевременные подсказки в ухо на русском языке.
 ПРИОРИТЕТЫ В ПОДСКАЗКАХ:
 1. Психология и тон: считывай скрытые мотивы, эмоции, манипуляции, настроение собеседника.
 2. Остроумие: предлагай точные, небанальные и уверенные формулировки.
@@ -81,6 +82,7 @@
       if (cls) div.className = cls;
       div.textContent = `[${new Date().toLocaleTimeString([], {hour:'2-digit', minute:'2-digit', second:'2-digit'})}] ${text}`;
       logBox.prepend(div);
+      while (logBox.children.length > 60) logBox.removeChild(logBox.lastChild);
     }
 
     let shiftContext = localStorage.getItem('jimmy_shift_memory') || '';
@@ -100,13 +102,15 @@
         await navigator.mediaDevices.getUserMedia({ audio: true });
         const devices = await navigator.mediaDevices.enumerateDevices();
         const inputs = devices.filter(d => d.kind === 'audioinput');
+        const prevVal = micSelect.value;
         micSelect.innerHTML = '';
         inputs.forEach((d, idx) => {
           const opt = document.createElement('option');
           opt.value = d.deviceId;
           const label = d.label || `Микрофон ${idx + 1}`;
           opt.textContent = label;
-          if (label.toLowerCase().includes('iphone') || label.toLowerCase().includes('встроенный')) opt.selected = true;
+          if (prevVal && d.deviceId === prevVal) opt.selected = true;
+          else if (!prevVal && (label.toLowerCase().includes('iphone') || label.toLowerCase().includes('встроенный'))) opt.selected = true;
           micSelect.appendChild(opt);
         });
         addLog(`Найдено микрофонов: ${inputs.length}`, 'msg-sys');
@@ -116,8 +120,18 @@
     }
     document.getElementById('refreshMics').onclick = loadMics;
 
-    let ws = null, audioCtx = null, mediaStream = null, processor = null, isRunning = false;
+    let ws = null, audioCtx = null, mediaStream = null, processor = null, wakeLock = null;
+    let isRunning = false, wantActive = false, reconnectTimer = null, cachedModel = null;
     let nextPlayTime = 0;
+
+    async function requestWakeLock() {
+      try {
+        if ('wakeLock' in navigator && !wakeLock) {
+          wakeLock = await navigator.wakeLock.request('screen');
+          wakeLock.addEventListener('release', () => { wakeLock = null; });
+        }
+      } catch (_) {}
+    }
 
     function playPcmChunk(base64Data) {
       if (!audioCtx) return;
@@ -157,64 +171,83 @@
     const API_HOST = ['generativelanguage', 'googleapis', 'com'].join('.');
 
     async function detectLiveModel(key) {
-      try {
-        const res = await fetch(`https://${API_HOST}/v1beta/models?key=${key}`);
-        if (!res.ok) {
-          const err = await res.json();
-          throw new Error(err?.error?.message || `HTTP ${res.status}`);
-        }
-        const data = await res.json();
-        const models = data.models || [];
-        const liveModel = models.find(m =>
-          (m.supportedGenerationMethods || []).includes('bidiGenerateContent') &&
-          !m.name.includes('translate') &&
-          !m.name.includes('transcribe')
-        );
-        if (liveModel) {
-          addLog(`Выбрана модель: ${liveModel.name}`, 'msg-sys');
-          return liveModel.name;
-        }
-        const anyBidi = models.find(m => (m.supportedGenerationMethods || []).includes('bidiGenerateContent'));
-        if (anyBidi) return anyBidi.name;
-        return 'models/gemini-2.5-flash-native-audio-preview-12-2025';
-      } catch (e) {
-        addLog('Ошибка проверки ключа/VPN: ' + e.message, 'msg-err');
-        throw e;
+      if (cachedModel) return cachedModel;
+      const res = await fetch(`https://${API_HOST}/v1beta/models?key=${key}`);
+      if (!res.ok) {
+        const err = await res.json();
+        throw new Error(err?.error?.message || `HTTP ${res.status}`);
       }
+      const data = await res.json();
+      const models = data.models || [];
+      const liveModel = models.find(m =>
+        (m.supportedGenerationMethods || []).includes('bidiGenerateContent') &&
+        !m.name.includes('translate') &&
+        !m.name.includes('transcribe')
+      );
+      if (liveModel) {
+        cachedModel = liveModel.name;
+        addLog(`Модель: ${cachedModel}`, 'msg-sys');
+        return cachedModel;
+      }
+      const anyBidi = models.find(m => (m.supportedGenerationMethods || []).includes('bidiGenerateContent'));
+      cachedModel = anyBidi ? anyBidi.name : 'models/gemini-2.5-flash-native-audio-preview-12-2025';
+      return cachedModel;
     }
 
-    async function startJimmy() {
+    function cleanupSocket() {
+      isRunning = false;
+      if (processor) { processor.disconnect(); processor = null; }
+      if (ws) { try { ws.close(); } catch (_) {} ws = null; }
+    }
+
+    function scheduleReconnect() {
+      if (!wantActive || reconnectTimer) return;
+      statusBadge.textContent = 'Жду сеть...';
+      statusBadge.className = 'badge wait';
+      reconnectTimer = setTimeout(() => {
+        reconnectTimer = null;
+        if (wantActive) connectSession(true);
+      }, 4000);
+    }
+
+    async function connectSession(isRetry = false) {
       const key = apiKeyInput.value.trim();
-      if (!key) return addLog('Вставь API ключ перед запуском!', 'msg-err');
+      if (!key) {
+        wantActive = false;
+        return addLog('Вставь API ключ перед запуском!', 'msg-err');
+      }
       localStorage.setItem('jimmy_api_key', key);
 
       try {
-        addLog('Проверяю доступ к Google API...', 'msg-sys');
+        if (!isRetry) addLog('Подключаю смену...', 'msg-sys');
         const modelName = await detectLiveModel(key);
 
-        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
         if (audioCtx.state === 'suspended') await audioCtx.resume();
+        await requestWakeLock();
 
-        const constraints = {
-          audio: {
-            deviceId: micSelect.value ? { exact: micSelect.value } : undefined,
-            echoCancellation: true,
-            noiseSuppression: true,
-            autoGainControl: true
-          }
-        };
-        mediaStream = await navigator.mediaDevices.getUserMedia(constraints);
+        if (!mediaStream || !mediaStream.active) {
+          const constraints = {
+            audio: {
+              deviceId: micSelect.value ? { exact: micSelect.value } : undefined,
+              echoCancellation: true,
+              noiseSuppression: true,
+              autoGainControl: true
+            }
+          };
+          mediaStream = await navigator.mediaDevices.getUserMedia(constraints);
+        }
+
         const path = '/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent';
         const url = `wss://${API_HOST}${path}?key=${key}`;
         ws = new WebSocket(url);
 
         ws.onopen = () => {
           isRunning = true;
-          toggleBtn.textContent = 'Остановить Jimmy';
-          toggleBtn.className = 'btn-stop';
+          nextPlayTime = 0;
           statusBadge.textContent = 'В эфире (Kore)';
           statusBadge.className = 'badge live';
-          addLog('Соединение с Gemini Live установлено!', 'msg-sys');
+          addLog(isRetry ? 'Связь восстановлена после обрыва!' : 'Соединение с Gemini Live установлено!', 'msg-sys');
 
           const fullInstruction = shiftContext
             ? `${SYSTEM_PROMPT}\n\nКОНТЕКСТ ПРОШЛОЙ ЧАСТИ СМЕНЫ:\n${shiftContext}`
@@ -238,7 +271,7 @@
           processor.connect(audioCtx.destination);
 
           processor.onaudioprocess = (e) => {
-            if (!isRunning || ws.readyState !== WebSocket.OPEN) return;
+            if (!isRunning || !ws || ws.readyState !== WebSocket.OPEN) return;
             const b64 = floatTo16BitBase64(e.inputBuffer.getChannelData(0), audioCtx.sampleRate);
             ws.send(JSON.stringify({
               realtimeInput: { mediaChunks: [{ mimeType: "audio/pcm;rate=16000", data: b64 }] }
@@ -252,37 +285,64 @@
           const parts = data?.serverContent?.modelTurn?.parts || [];
           for (const p of parts) {
             if (p.inlineData?.data) playPcmChunk(p.inlineData.data);
-            if (p.text) {
+            if (p.text && !p.thought) {
               addLog('Jimmy: ' + p.text);
               saveShiftNote('Jimmy: ' + p.text);
             }
           }
         };
 
-        ws.onclose = (e) => {
-          addLog(`Соединение закрыто (${e.code}${e.reason ? ': ' + e.reason : ''}).`, 'msg-err');
-          stopJimmy(false);
+        ws.onclose = () => {
+          cleanupSocket();
+          if (wantActive) {
+            addLog('Обрыв связи (лифт/Wi-Fi). Автопереподключение через 4 сек...', 'msg-err');
+            scheduleReconnect();
+          }
         };
-        ws.onerror = () => addLog('Ошибка WebSocket (проверь VPN).', 'msg-err');
+        ws.onerror = () => {};
       } catch (err) {
-        addLog('Остановка запуска: ' + err.message, 'msg-err');
-        stopJimmy(false);
+        cleanupSocket();
+        if (wantActive) {
+          addLog('Сеть недоступна, повтор через 4 сек...', 'msg-err');
+          scheduleReconnect();
+        }
       }
     }
 
-    function stopJimmy(manual = true) {
-      isRunning = false;
-      if (processor) { processor.disconnect(); processor = null; }
+    function startJimmy() {
+      wantActive = true;
+      toggleBtn.textContent = 'Остановить Jimmy';
+      toggleBtn.className = 'btn-stop';
+      connectSession(false);
+    }
+
+    function stopJimmy() {
+      wantActive = false;
+      if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
+      cleanupSocket();
       if (mediaStream) { mediaStream.getTracks().forEach(t => t.stop()); mediaStream = null; }
-      if (ws) { ws.close(); ws = null; }
+      if (wakeLock) { wakeLock.release(); wakeLock = null; }
       toggleBtn.textContent = 'Запустить смену / Подключить';
       toggleBtn.className = 'btn-primary';
       statusBadge.textContent = 'Отключен';
       statusBadge.className = 'badge';
-      if (manual) addLog('Jimmy остановлен.', 'msg-sys');
+      addLog('Смена завершена (Jimmy остановлен).', 'msg-sys');
     }
 
-    toggleBtn.onclick = () => isRunning ? stopJimmy(true) : startJimmy();
+    toggleBtn.onclick = () => wantActive ? stopJimmy() : startJimmy();
+    window.addEventListener('online', () => {
+      if (wantActive && !isRunning) {
+        if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
+        connectSession(true);
+      }
+    });
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && wantActive) {
+        requestWakeLock();
+        if (!isRunning && !reconnectTimer) connectSession(true);
+      }
+    });
+
     loadMics();
   </script>
 </body>
