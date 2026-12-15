@@ -162,7 +162,7 @@
     }
 
     const API_HOST = ['generativelanguage', 'googleapis', 'com'].join('.');
-    const MODEL_CHAIN = ['models/gemini-2.5-flash', 'models/gemini-2.5-flash-lite'];
+    const MODEL_CHAIN = ['models/gemini-3.5-flash-lite', 'models/gemini-3.5-flash'];
 
     function needsWebSearch(text) {
       return /(погод|прогноз|новост|курс|доллар|евро|сколько стоит|цена|когда выйдет|кто победил|счет|счёт|температур)/i.test(text);
@@ -210,7 +210,7 @@
           return;
         } catch (err) {
           lastErr = err;
-          if (err.status === 429) continue;
+          if (err.status === 429 || err.status === 404) continue;
           break;
         }
       }
