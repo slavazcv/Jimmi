@@ -352,6 +352,7 @@
   let processor = null;
   let gainNode = null;
   let isRunning = false;
+  let setupReady = false;
   let reconnectTimer = null;
   let nextPlayTime = 0;
   let lastAiText = '';
@@ -458,7 +459,7 @@
         outFrame.set(input);
       }
 
-      if (ws && ws.readyState === WebSocket.OPEN) {
+      if (ws && ws.readyState === WebSocket.OPEN && setupReady) {
         const pcm16 = floatTo16BitPCM(outFrame);
         const b64 = arrayBufferToBase64(pcm16);
         ws.send(JSON.stringify({
@@ -481,6 +482,7 @@
       return;
     }
 
+    setupReady = false;
     const host = 'generativelanguage.' + 'googleapis.com';
     const path = '/ws/google.ai.generativelanguage.v1alpha.GenerativeService.BidiGenerateContent';
     const url = `wss://${host}${path}?key=${encodeURIComponent(key)}`;
@@ -489,8 +491,7 @@
     ws = new WebSocket(url);
 
     ws.onopen = () => {
-      setStatus('В эфире (Kore)', 'live');
-      log('Соединение с Gemini Live установлено.');
+      log('Сокет открыт, инициализация модели...');
 
       const mem = getShiftMemory();
       const fullPrompt = mem
@@ -499,7 +500,7 @@
 
       ws.send(JSON.stringify({
         setup: {
-          model: 'models/gemini-2.0-flash-exp',
+          model: 'models/gemini-3.8-live',
           generationConfig: {
             responseModalities: ['AUDIO'],
             speechConfig: {
@@ -521,6 +522,13 @@
         let rawText = event.data;
         if (rawText instanceof Blob) rawText = await rawText.text();
         const msg = JSON.parse(rawText);
+
+        if (msg.setupComplete) {
+          setupReady = true;
+          setStatus('В эфире (Kore)', 'live');
+          log('Джимми в эфире (gemini-3.8-live).');
+          return;
+        }
 
         if (msg.serverContent && msg.serverContent.modelTurn) {
           const parts = msg.serverContent.modelTurn.parts || [];
@@ -552,9 +560,10 @@
     };
 
     ws.onclose = (e) => {
+      setupReady = false;
       if (!isRunning) return;
       setStatus('Переподключение...', 'err');
-      log(`Связь прервана (${e.code}). Автоповтор через 2 сек...`);
+      log(`Связь прервана (${e.code}${e.reason ? ': ' + e.reason : ''}). Повтор через 2 сек...`);
       clearTimeout(reconnectTimer);
       reconnectTimer = setTimeout(() => {
         if (isRunning) connectWebSocket();
@@ -562,7 +571,7 @@
     };
 
     ws.onerror = () => {
-      log('Сетевая ошибка WebSocket (проверьте VPN).');
+      log('Сетевая ошибка WebSocket.');
     };
   }
 
@@ -589,6 +598,7 @@
 
   function stopAll() {
     isRunning = false;
+    setupReady = false;
     clearTimeout(reconnectTimer);
     startBtn.disabled = false;
     stopBtn.disabled = true;
