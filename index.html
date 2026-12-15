@@ -10,21 +10,26 @@
   <style>
     :root { --bg: #0f1115; --card: #181b22; --accent: #3b82f6; --danger: #ef4444; --ok: #10b981; --warn: #f59e0b; --text: #f3f4f6; --muted: #9ca3af; }
     * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-    body { margin: 0; padding: 16px; background: var(--bg); color: var(--text); display: flex; flex-direction: column; min-height: 100vh; }
-    h1 { font-size: 20px; margin: 0 0 12px; display: flex; justify-content: space-between; align-items: center; }
+    body { margin: 0; padding: 14px; background: var(--bg); color: var(--text); display: flex; flex-direction: column; min-height: 100vh; }
+    h1 { font-size: 19px; margin: 0 0 10px; display: flex; justify-content: space-between; align-items: center; }
     .badge { font-size: 12px; padding: 4px 10px; border-radius: 99px; background: #262b36; color: var(--muted); }
     .badge.live { background: rgba(16, 185, 129, 0.2); color: var(--ok); }
     .badge.wait { background: rgba(245, 158, 11, 0.2); color: var(--warn); }
-    .card { background: var(--card); border-radius: 14px; padding: 14px; margin-bottom: 12px; border: 1px solid #262b36; }
-    label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 6px; }
-    input, select, button { width: 100%; padding: 12px; border-radius: 10px; border: 1px solid #2e3442; background: #111318; color: var(--text); font-size: 15px; }
+    .card { background: var(--card); border-radius: 14px; padding: 12px; margin-bottom: 10px; border: 1px solid #262b36; }
+    label { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-bottom: 5px; }
+    label span { color: var(--text); font-weight: 600; }
+    input[type="password"], select, button { width: 100%; padding: 11px; border-radius: 10px; border: 1px solid #2e3442; background: #111318; color: var(--text); font-size: 14px; }
+    input[type="range"] { width: 100%; accent-color: var(--accent); margin: 4px 0 8px; }
     button { border: none; font-weight: 600; cursor: pointer; transition: 0.15s; }
-    .btn-primary { background: var(--accent); color: #fff; font-size: 17px; padding: 16px; }
-    .btn-stop { background: var(--danger); color: #fff; font-size: 17px; padding: 16px; }
-    .btn-sec { background: #262b36; color: var(--text); margin-top: 8px; font-size: 13px; padding: 10px; }
-    #log { flex: 1; background: #0a0c0f; border-radius: 12px; padding: 12px; font-size: 13px; line-height: 1.45; overflow-y: auto; max-height: 36vh; border: 1px solid #1f242d; color: #d1d5db; }
-    .msg-sys { color: #60a5fa; margin-bottom: 6px; }
-    .msg-err { color: #f87171; margin-bottom: 6px; }
+    .btn-primary { background: var(--accent); color: #fff; font-size: 16px; padding: 14px; }
+    .btn-stop { background: var(--danger); color: #fff; font-size: 16px; padding: 14px; }
+    .btn-sec { background: #262b36; color: var(--text); margin-top: 6px; font-size: 13px; padding: 9px; }
+    .meter-wrap { height: 8px; background: #111318; border-radius: 99px; overflow: hidden; border: 1px solid #2e3442; margin-top: 4px; position: relative; }
+    .meter-bar { height: 100%; width: 0%; background: var(--ok); transition: width 0.08s linear; }
+    .meter-bar.muted { background: #4b5563; }
+    #log { flex: 1; background: #0a0c0f; border-radius: 12px; padding: 10px; font-size: 13px; line-height: 1.45; overflow-y: auto; max-height: 32vh; border: 1px solid #1f242d; color: #d1d5db; }
+    .msg-sys { color: #60a5fa; margin-bottom: 5px; }
+    .msg-err { color: #f87171; margin-bottom: 5px; }
   </style>
 </head>
 <body>
@@ -39,6 +44,16 @@
     <label>Микрофон захвата речи</label>
     <select id="micSelect"></select>
     <button class="btn-sec" id="refreshMics">Обновить список микрофонов</button>
+  </div>
+
+  <div class="card">
+    <label>Усиление микрофона (3 метра) <span id="gainVal">1.8x</span></label>
+    <input type="range" id="gainSlider" min="1.0" max="4.0" step="0.1" value="1.8" />
+
+    <label>Порог шумодава (отсечка гула) <span id="gateVal">12</span></label>
+    <input type="range" id="gateSlider" min="0" max="60" step="1" value="12" />
+
+    <div class="meter-wrap"><div id="meterBar" class="meter-bar"></div></div>
   </div>
 
   <div class="card">
@@ -70,12 +85,31 @@
 
     const apiKeyInput = document.getElementById('apiKey');
     const micSelect = document.getElementById('micSelect');
+    const gainSlider = document.getElementById('gainSlider');
+    const gateSlider = document.getElementById('gateSlider');
+    const gainVal = document.getElementById('gainVal');
+    const gateVal = document.getElementById('gateVal');
+    const meterBar = document.getElementById('meterBar');
     const toggleBtn = document.getElementById('toggleBtn');
     const statusBadge = document.getElementById('statusBadge');
     const logBox = document.getElementById('log');
 
     apiKeyInput.value = localStorage.getItem('jimmy_api_key') || '';
     apiKeyInput.addEventListener('change', () => localStorage.setItem('jimmy_api_key', apiKeyInput.value.trim()));
+
+    gainSlider.value = localStorage.getItem('jimmy_gain') || '1.8';
+    gateSlider.value = localStorage.getItem('jimmy_gate') || '12';
+    gainVal.textContent = parseFloat(gainSlider.value).toFixed(1) + 'x';
+    gateVal.textContent = gateSlider.value;
+
+    gainSlider.oninput = () => {
+      gainVal.textContent = parseFloat(gainSlider.value).toFixed(1) + 'x';
+      localStorage.setItem('jimmy_gain', gainSlider.value);
+    };
+    gateSlider.oninput = () => {
+      gateVal.textContent = gateSlider.value;
+      localStorage.setItem('jimmy_gate', gateSlider.value);
+    };
 
     function addLog(text, cls = '') {
       const div = document.createElement('div');
@@ -122,7 +156,7 @@
 
     let ws = null, audioCtx = null, mediaStream = null, processor = null, wakeLock = null;
     let isRunning = false, wantActive = false, reconnectTimer = null, cachedModel = null;
-    let nextPlayTime = 0;
+    let nextPlayTime = 0, hangCounter = 0;
 
     async function requestWakeLock() {
       try {
@@ -153,14 +187,37 @@
       nextPlayTime += buffer.duration;
     }
 
-    function floatTo16BitBase64(float32Array, inputSampleRate) {
+    function processAndEncodePcm(float32Array, inputSampleRate) {
+      const gain = parseFloat(gainSlider.value);
+      const gateThreshold = parseFloat(gateSlider.value) / 100;
+
+      let sumSq = 0;
+      for (let i = 0; i < float32Array.length; i++) {
+        const amplified = float32Array[i] * gain;
+        sumSq += amplified * amplified;
+      }
+      const rms = Math.sqrt(sumSq / float32Array.length);
+      const levelPct = Math.min(100, Math.round(rms * 250));
+      meterBar.style.width = levelPct + '%';
+
+      const isAboveGate = (rms * 2.5) >= gateThreshold;
+      if (isAboveGate) hangCounter = 6;
+      else if (hangCounter > 0) hangCounter--;
+
+      const openGate = hangCounter > 0;
+      meterBar.className = openGate ? 'meter-bar' : 'meter-bar muted';
+
       const ratio = inputSampleRate / 16000;
       const newLength = Math.round(float32Array.length / ratio);
       const result = new Int16Array(newLength);
       for (let i = 0; i < newLength; i++) {
-        const idx = Math.min(Math.floor(i * ratio), float32Array.length - 1);
-        const s = Math.max(-1, Math.min(1, float32Array[idx]));
-        result[i] = s < 0 ? s * 0x8000 : s * 0x7FFF;
+        if (!openGate) {
+          result[i] = 0;
+        } else {
+          const idx = Math.min(Math.floor(i * ratio), float32Array.length - 1);
+          const s = Math.max(-1, Math.min(1, float32Array[idx] * gain));
+          result[i] = s < 0 ? s * 0x8000 : s * 0x7FFF;
+        }
       }
       const bytes = new Uint8Array(result.buffer);
       let binary = '';
@@ -196,18 +253,19 @@
 
     function cleanupSocket() {
       isRunning = false;
+      meterBar.style.width = '0%';
       if (processor) { processor.disconnect(); processor = null; }
       if (ws) { try { ws.close(); } catch (_) {} ws = null; }
     }
 
     function scheduleReconnect() {
       if (!wantActive || reconnectTimer) return;
-      statusBadge.textContent = 'Жду сеть...';
+      statusBadge.textContent = 'Переподключение...';
       statusBadge.className = 'badge wait';
       reconnectTimer = setTimeout(() => {
         reconnectTimer = null;
         if (wantActive) connectSession(true);
-      }, 4000);
+      }, 1500);
     }
 
     async function connectSession(isRetry = false) {
@@ -232,7 +290,7 @@
               deviceId: micSelect.value ? { exact: micSelect.value } : undefined,
               echoCancellation: true,
               noiseSuppression: true,
-              autoGainControl: true
+              autoGainControl: false
             }
           };
           mediaStream = await navigator.mediaDevices.getUserMedia(constraints);
@@ -247,7 +305,7 @@
           nextPlayTime = 0;
           statusBadge.textContent = 'В эфире (Kore)';
           statusBadge.className = 'badge live';
-          addLog(isRetry ? 'Связь восстановлена после обрыва!' : 'Соединение с Gemini Live установлено!', 'msg-sys');
+          addLog(isRetry ? 'Связь восстановлена автоматически!' : 'Соединение с Gemini Live установлено!', 'msg-sys');
 
           const fullInstruction = shiftContext
             ? `${SYSTEM_PROMPT}\n\nКОНТЕКСТ ПРОШЛОЙ ЧАСТИ СМЕНЫ:\n${shiftContext}`
@@ -272,7 +330,7 @@
 
           processor.onaudioprocess = (e) => {
             if (!isRunning || !ws || ws.readyState !== WebSocket.OPEN) return;
-            const b64 = floatTo16BitBase64(e.inputBuffer.getChannelData(0), audioCtx.sampleRate);
+            const b64 = processAndEncodePcm(e.inputBuffer.getChannelData(0), audioCtx.sampleRate);
             ws.send(JSON.stringify({
               realtimeInput: { mediaChunks: [{ mimeType: "audio/pcm;rate=16000", data: b64 }] }
             }));
@@ -292,10 +350,10 @@
           }
         };
 
-        ws.onclose = () => {
+        ws.onclose = (e) => {
           cleanupSocket();
           if (wantActive) {
-            addLog('Обрыв связи (лифт/Wi-Fi). Автопереподключение через 4 сек...', 'msg-err');
+            addLog(`Пауза связи (${e.code}). Восстанавливаю через 1.5 сек...`, 'msg-sys');
             scheduleReconnect();
           }
         };
@@ -303,7 +361,7 @@
       } catch (err) {
         cleanupSocket();
         if (wantActive) {
-          addLog('Сеть недоступна, повтор через 4 сек...', 'msg-err');
+          addLog('Ожидаю сеть, повтор через 1.5 сек...', 'msg-err');
           scheduleReconnect();
         }
       }
