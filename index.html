@@ -69,8 +69,7 @@
 4. Юмор: легкий, уместный, без кринжа.
 ПРАВИЛА ОТВЕТА:
 - Отвечай максимально кратко, как опытный напарник в ухо (1–2 коротких предложения без лишних вводных и без смайликов).
-- Если реплика вокруг не требует подсказки (просто фоновый шум или обрывок слова), верни строго слово: SKIP
-- Используй поиск Google, если спрашивают о погоде в Красноярске, новостях, ценах или фактах.`;
+- Если реплика вокруг не требует подсказки (просто фоновый шум или обрывок слова), верни строго слово: SKIP`;
 
     const apiKeyInput = document.getElementById('apiKey');
     const rateSlider = document.getElementById('rateSlider');
@@ -152,7 +151,6 @@
     let lastAdvice = '';
     let recognition = null;
     let wakeLock = null;
-    let cachedTextModel = null;
 
     async function requestWakeLock() {
       try {
@@ -164,28 +162,28 @@
     }
 
     const API_HOST = ['generativelanguage', 'googleapis', 'com'].join('.');
+    const MODEL_CHAIN = ['models/gemini-2.5-flash', 'models/gemini-2.5-flash-lite'];
 
-    async function getTextModel(key) {
-      if (cachedTextModel) return cachedTextModel;
-      try {
-        const res = await fetch(`https://${API_HOST}/v1beta/models?key=${key}`);
-        const data = await res.json();
-        const models = data.models || [];
-        const flash = models.find(m =>
-          (m.supportedGenerationMethods || []).includes('generateContent') &&
-          m.name.includes('flash') &&
-          !m.name.includes('tts') &&
-          !m.name.includes('audio') &&
-          !m.name.includes('image') &&
-          !m.name.includes('lite') &&
-          !m.name.includes('robotics')
-        );
-        cachedTextModel = flash ? flash.name : 'models/gemini-2.5-flash';
-      } catch (_) {
-        cachedTextModel = 'models/gemini-2.5-flash';
+    function needsWebSearch(text) {
+      return /(погод|прогноз|новост|курс|доллар|евро|сколько стоит|цена|когда выйдет|кто победил|счет|счёт|температур)/i.test(text);
+    }
+
+    async function callModel(key, modelName, prompt, useSearch) {
+      const body = { contents: [{ parts: [{ text: prompt }] }] };
+      if (useSearch) body.tools = [{ googleSearch: {} }];
+      const res = await fetch(`https://${API_HOST}/v1beta/${modelName}:generateContent?key=${key}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        const msg = data?.error?.message || `HTTP ${res.status}`;
+        const err = new Error(msg);
+        err.status = res.status;
+        throw err;
       }
-      addLog(`Модель: ${cachedTextModel}`, 'msg-sys');
-      return cachedTextModel;
+      return data?.candidates?.[0]?.content?.parts?.map(p => p.text).join(' ').trim() || '';
     }
 
     async function askGemini(heardText, extraInstruction = '', forceReply = false) {
@@ -197,30 +195,26 @@
       const contextBlock = shiftHistory.map(m => `${m.role}: ${m.text}`).join('\n');
       const prompt = `${SYSTEM_PROMPT}${extraInstruction ? '\nДОП. ЗАДАЧА: ' + extraInstruction : ''}${forceReply ? '\nОБЯЗАТЕЛЬНО ОТВЕТЬ (НЕ ИСПОЛЬЗУЙ SKIP).' : ''}\n\nИСТОРИЯ СМЕНЫ:\n${contextBlock}\n\nНОВАЯ РЕПЛИКА: "${heardText}"`;
 
-      try {
-        const modelName = await getTextModel(key);
-        const res = await fetch(`https://${API_HOST}/v1beta/${modelName}:generateContent?key=${key}`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            contents: [{ parts: [{ text: prompt }] }],
-            tools: [{ googleSearch: {} }]
-          })
-        });
-        const data = await res.json();
-        if (!res.ok) {
-          throw new Error(data?.error?.message || `HTTP ${res.status}`);
-        }
-        const reply = data?.candidates?.[0]?.content?.parts?.map(p => p.text).join(' ').trim() || '';
-        if (!reply || reply.toUpperCase() === 'SKIP') return;
+      const useSearch = needsWebSearch(heardText);
+      let lastErr = null;
 
-        lastAdvice = reply;
-        pushHistory('Jimmy', reply);
-        addLog('Jimmy: ' + reply, 'msg-jimmy');
-        speak(reply);
-      } catch (err) {
-        addLog('Ошибка запроса: ' + err.message, 'msg-err');
+      for (const model of MODEL_CHAIN) {
+        try {
+          const reply = await callModel(key, model, prompt, useSearch);
+          if (!reply || reply.toUpperCase() === 'SKIP') return;
+
+          lastAdvice = reply;
+          pushHistory('Jimmy', reply);
+          addLog('Jimmy: ' + reply, 'msg-jimmy');
+          speak(reply);
+          return;
+        } catch (err) {
+          lastErr = err;
+          if (err.status === 429) continue;
+          break;
+        }
       }
+      if (lastErr) addLog('Ошибка: ' + lastErr.message, 'msg-err');
     }
 
     function updateBadge() {
