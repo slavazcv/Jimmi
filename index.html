@@ -154,12 +154,43 @@
       return btoa(binary);
     }
 
+    async function detectLiveModel(key) {
+      try {
+        const apiBase = 'https://' + 'googleapis.com' + '/v1beta/models?key=' + key;
+        const res = await fetch(apiBase);
+        if (!res.ok) {
+          const err = await res.json();
+          throw new Error(err?.error?.message || `HTTP ${res.status}`);
+        }
+        const data = await res.json();
+        const models = data.models || [];
+        const liveModel = models.find(m =>
+          (m.supportedGenerationMethods || []).includes('bidiGenerateContent') &&
+          !m.name.includes('translate') &&
+          !m.name.includes('transcribe')
+        );
+        if (liveModel) {
+          addLog(`Выбрана модель: ${liveModel.name}`, 'msg-sys');
+          return liveModel.name;
+        }
+        const anyBidi = models.find(m => (m.supportedGenerationMethods || []).includes('bidiGenerateContent'));
+        if (anyBidi) return anyBidi.name;
+        return 'models/gemini-2.5-flash-native-audio-preview-09-2025';
+      } catch (e) {
+        addLog('Ошибка проверки ключа/VPN: ' + e.message, 'msg-err');
+        throw e;
+      }
+    }
+
     async function startJimmy() {
       const key = apiKeyInput.value.trim();
       if (!key) return addLog('Вставь API ключ перед запуском!', 'msg-err');
       localStorage.setItem('jimmy_api_key', key);
 
       try {
+        addLog('Проверяю доступ к Google API...', 'msg-sys');
+        const modelName = await detectLiveModel(key);
+
         audioCtx = new (window.AudioContext || window.webkitAudioContext)();
         if (audioCtx.state === 'suspended') await audioCtx.resume();
 
@@ -173,7 +204,7 @@
         };
         mediaStream = await navigator.mediaDevices.getUserMedia(constraints);
         const host = 'googleapis.com';
-        const path = '/ws/google.ai.generativelanguage.v1alpha.GenerativeService.BidiGenerateContent';
+        const path = '/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent';
         const url = `wss://${host}${path}?key=${key}`;
         ws = new WebSocket(url);
 
@@ -183,7 +214,7 @@
           toggleBtn.className = 'btn-stop';
           statusBadge.textContent = 'В эфире (Kore)';
           statusBadge.className = 'badge live';
-          addLog('Соединение с Gemini Live установлено.', 'msg-sys');
+          addLog('Соединение с Gemini Live установлено!', 'msg-sys');
 
           const fullInstruction = shiftContext
             ? `${SYSTEM_PROMPT}\n\nКОНТЕКСТ ПРОШЛОЙ ЧАСТИ СМЕНЫ:\n${shiftContext}`
@@ -191,7 +222,7 @@
 
           ws.send(JSON.stringify({
             setup: {
-              model: "models/gemini-2.0-flash-exp",
+              model: modelName,
               generationConfig: {
                 responseModalities: ["AUDIO"],
                 speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: "Kore" } } }
@@ -229,12 +260,12 @@
         };
 
         ws.onclose = (e) => {
-          addLog(`Соединение закрыто (${e.code}). Нажми Подключить для продолжения смены.`, 'msg-err');
+          addLog(`Соединение закрыто (${e.code}${e.reason ? ': ' + e.reason : ''}).`, 'msg-err');
           stopJimmy(false);
         };
-        ws.onerror = () => addLog('Ошибка WebSocket (проверь VPN или API-ключ).', 'msg-err');
+        ws.onerror = () => addLog('Ошибка WebSocket (проверь VPN).', 'msg-err');
       } catch (err) {
-        addLog('Ошибка запуска: ' + err.message, 'msg-err');
+        addLog('Остановка запуска: ' + err.message, 'msg-err');
         stopJimmy(false);
       }
     }
