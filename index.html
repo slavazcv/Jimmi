@@ -154,10 +154,11 @@
       return btoa(binary);
     }
 
+    const API_HOST = ['generativelanguage', 'googleapis', 'com'].join('.');
+
     async function detectLiveModel(key) {
       try {
-        const apiBase = 'https://' + 'googleapis.com' + '/v1beta/models?key=' + key;
-        const res = await fetch(apiBase);
+        const res = await fetch(`https://${API_HOST}/v1beta/models?key=${key}`);
         if (!res.ok) {
           const err = await res.json();
           throw new Error(err?.error?.message || `HTTP ${res.status}`);
@@ -175,7 +176,7 @@
         }
         const anyBidi = models.find(m => (m.supportedGenerationMethods || []).includes('bidiGenerateContent'));
         if (anyBidi) return anyBidi.name;
-        return 'models/gemini-2.5-flash-native-audio-preview-09-2025';
+        return 'models/gemini-2.5-flash-native-audio-preview-12-2025';
       } catch (e) {
         addLog('Ошибка проверки ключа/VPN: ' + e.message, 'msg-err');
         throw e;
@@ -203,9 +204,8 @@
           }
         };
         mediaStream = await navigator.mediaDevices.getUserMedia(constraints);
-        const host = 'googleapis.com';
         const path = '/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent';
-        const url = `wss://${host}${path}?key=${key}`;
+        const url = `wss://${API_HOST}${path}?key=${key}`;
         ws = new WebSocket(url);
 
         ws.onopen = () => {
