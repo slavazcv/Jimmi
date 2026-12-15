@@ -6,7 +6,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Jimmy" />
-  <title>Jimmy — AI Суфлер (12ч Режим)</title>
+  <title>Jimmy — AI Суфлер</title>
   <style>
     :root { --bg: #0f1115; --card: #181b22; --accent: #3b82f6; --danger: #ef4444; --ok: #10b981; --warn: #f59e0b; --text: #f3f4f6; --muted: #9ca3af; }
     * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
@@ -23,10 +23,10 @@
     button { border: none; font-weight: 600; cursor: pointer; transition: 0.15s; }
     .btn-primary { background: var(--accent); color: #fff; font-size: 16px; padding: 14px; }
     .btn-stop { background: var(--danger); color: #fff; font-size: 16px; padding: 14px; }
-    .btn-sec { background: #262b36; color: var(--text); margin-top: 6px; font-size: 13px; padding: 9px; }
+    .btn-sec { background: #262b36; color: #text; color: var(--text); margin-top: 6px; font-size: 13px; padding: 9px; }
     .row { display: flex; gap: 8px; }
     .live-heard { font-size: 12px; color: #93c5fd; min-height: 18px; margin-top: 6px; font-style: italic; }
-    #log { flex: 1; background: #0a0c0f; border-radius: 12px; padding: 10px; font-size: 13px; line-height: 1.45; overflow-y: auto; max-height: 36vh; border: 1px solid #1f242d; color: #d1d5db; }
+    #log { flex: 1; background: #0a0c0f; border-radius: 12px; padding: 10px; font-size: 13px; line-height: 1.45; overflow-y: auto; max-height: 34vh; border: 1px solid #1f242d; color: #d1d5db; }
     .msg-sys { color: #60a5fa; margin-bottom: 5px; }
     .msg-heard { color: #9ca3af; margin-bottom: 5px; }
     .msg-jimmy { color: #34d399; margin-bottom: 7px; font-weight: 500; }
@@ -42,8 +42,11 @@
   </div>
 
   <div class="card">
-    <label>Скорость речи Джимми <span id="rateVal">1.15x</span></label>
-    <input type="range" id="rateSlider" min="0.85" max="1.45" step="0.05" value="1.15" />
+    <label>Голос озвучки (выбери без акцента)</label>
+    <select id="voiceSelect"></select>
+
+    <label style="margin-top:8px;">Скорость речи <span id="rateVal">1.10x</span></label>
+    <input type="range" id="rateSlider" min="0.85" max="1.40" step="0.05" value="1.10" />
     <div id="heardPreview" class="live-heard">Здесь будет появляться услышанная речь...</div>
   </div>
 
@@ -60,18 +63,20 @@
   <div id="log"></div>
 
   <script>
-    const SYSTEM_PROMPT = `Ты — Jimmy (Джимми), скрытый голосовой AI-суфлер в одном наушнике пользователя (Слава, техник отеля в Красноярске: электрика, вентиляция/ОВиК).
-Тебе приходят расшифровки живой речи вокруг пользователя в реальном времени.
+    const SYSTEM_PROMPT = `Ты — Джимми, скрытый голосовой помощник и напарник в одном наушнике пользователя (Слава, техник отеля в Красноярске: электрика, вентиляция и ОВиК).
+Тебе приходят расшифровки живой речи вокруг. Учитывай, что распознавание речи иногда слегка искажает окончания слов — понимай смысл по контексту.
 ПРИОРИТЕТЫ В ПОДСКАЗКАХ:
-1. Психология и тон: считывай скрытые мотивы, эмоции, манипуляции, настроение собеседника.
-2. Остроумие: предлагай точные, небанальные и уверенные формулировки.
+1. Психология и тон: считывай скрытые мотивы, эмоции, манипуляции и настроение собеседника.
+2. Остроумие: предлагай точные, живые и уверенные формулировки.
 3. Профильные знания: если речь об электрике, щитках, автоматике, вентиляции или ОВиК — подсказывай грамотно и по делу.
-4. Юмор: легкий, уместный, без кринжа.
-ПРАВИЛА ОТВЕТА:
-- Отвечай максимально кратко, как опытный напарник в ухо (1–2 коротких предложения без лишних вводных и без смайликов).
-- Если реплика вокруг не требует подсказки (просто фоновый шум или обрывок слова), верни строго слово: SKIP`;
+4. Юмор: лёгкий, уместный, без кринжа.
+СТРОГИЕ ПРАВИЛА ФОРМАТА (ОЧЕНЬ ВАЖНО ДЛЯ ОЗВУЧКИ):
+- Пиши ТОЛЬКО обычными русскими словами, запятыми и точками.
+- КАТЕГОРИЧЕСКИ ЗАПРЕЩЕНО использовать звёздочки, решётки, тире в начале строк, скобки, кавычки, смайлики, проценты, знаки номера и сокращения с точками (пиши "киловатт" вместо "кВт", "вольт" вместо "В", "градусов" вместо "°").
+- Отвечай живо и по делу в 1–2 коротких предложениях. Отвечай на каждую осмысленную реплику или вопрос, не отмалчивайся.`;
 
     const apiKeyInput = document.getElementById('apiKey');
+    const voiceSelect = document.getElementById('voiceSelect');
     const rateSlider = document.getElementById('rateSlider');
     const rateVal = document.getElementById('rateVal');
     const heardPreview = document.getElementById('heardPreview');
@@ -82,7 +87,7 @@
     apiKeyInput.value = localStorage.getItem('jimmy_api_key') || '';
     apiKeyInput.addEventListener('change', () => localStorage.setItem('jimmy_api_key', apiKeyInput.value.trim()));
 
-    rateSlider.value = localStorage.getItem('jimmy_rate') || '1.15';
+    rateSlider.value = localStorage.getItem('jimmy_rate') || '1.10';
     rateVal.textContent = parseFloat(rateSlider.value).toFixed(2) + 'x';
     rateSlider.oninput = () => {
       rateVal.textContent = parseFloat(rateSlider.value).toFixed(2) + 'x';
@@ -110,38 +115,67 @@
       addLog('Память смены очищена.', 'msg-sys');
     };
 
-    let selectedVoice = null;
-    function pickFemaleRussianVoice() {
-      const voices = window.speechSynthesis.getVoices();
-      const ruVoices = voices.filter(v => v.lang.toLowerCase().includes('ru'));
-      selectedVoice =
-        ruVoices.find(v => /milena|katya|irina|elena|svetlana|female/i.test(v.name)) ||
-        ruVoices[0] ||
-        null;
+    let allVoices = [];
+    function populateVoices() {
+      allVoices = window.speechSynthesis.getVoices();
+      if (!allVoices.length) return;
+      const savedVoice = localStorage.getItem('jimmy_voice_uri') || '';
+      const ruVoices = allVoices.filter(v => v.lang.toLowerCase().includes('ru'));
+      const list = ruVoices.length ? ruVoices : allVoices;
+
+      voiceSelect.innerHTML = '';
+      list.forEach(v => {
+        const opt = document.createElement('option');
+        opt.value = v.voiceURI;
+        opt.textContent = `${v.name} (${v.lang})`;
+        if (savedVoice && v.voiceURI === savedVoice) opt.selected = true;
+        else if (!savedVoice && /milena|katya|irina|elena|svetlana/i.test(v.name)) opt.selected = true;
+        voiceSelect.appendChild(opt);
+      });
     }
-    window.speechSynthesis.onvoiceschanged = pickFemaleRussianVoice;
-    pickFemaleRussianVoice();
+    window.speechSynthesis.onvoiceschanged = populateVoices;
+    populateVoices();
+
+    voiceSelect.onchange = () => {
+      localStorage.setItem('jimmy_voice_uri', voiceSelect.value);
+      speak('Проверка выбранного голоса.');
+    };
+
+    function cleanForSpeech(raw) {
+      return raw
+        .replace(/https?:\/\/\S+/g, '')
+        .replace(/[*#_`~>"«»()\[\]{}\/\\|+=<>@$^&]/g, ' ')
+        .replace(/[—–-]/g, ', ')
+        .replace(/№/g, 'номер ')
+        .replace(/%/g, ' процентов')
+        .replace(/\s+/g, ' ')
+        .trim();
+    }
 
     let isSpeaking = false;
     function speak(text) {
-      if (!text || text === 'SKIP') return;
-      const clean = text.replace(/[*#_`]/g, '').trim();
+      if (!text || text.toUpperCase() === 'SKIP') return;
+      const clean = cleanForSpeech(text);
       if (!clean) return;
+
       window.speechSynthesis.cancel();
       const utter = new SpeechSynthesisUtterance(clean);
       utter.lang = 'ru-RU';
-      if (selectedVoice) utter.voice = selectedVoice;
+      const chosen = allVoices.find(v => v.voiceURI === voiceSelect.value);
+      if (chosen) utter.voice = chosen;
       utter.rate = parseFloat(rateSlider.value);
-      utter.pitch = 1.05;
+      utter.pitch = 1.0;
       utter.onstart = () => { isSpeaking = true; };
-      utter.onend = () => { isSpeaking = false; };
+      utter.onend = () => {
+        setTimeout(() => { isSpeaking = false; }, 250);
+      };
       utter.onerror = () => { isSpeaking = false; };
       window.speechSynthesis.speak(utter);
     }
 
     document.getElementById('testVoiceBtn').onclick = () => {
-      pickFemaleRussianVoice();
-      speak('Джимми на связи. Проверка звука в наушнике.');
+      populateVoices();
+      speak('Джимми на связи. Слышно чисто, без лишних символов.');
       addLog('Тест озвучки запущен.', 'msg-sys');
     };
 
@@ -186,14 +220,14 @@
       return data?.candidates?.[0]?.content?.parts?.map(p => p.text).join(' ').trim() || '';
     }
 
-    async function askGemini(heardText, extraInstruction = '', forceReply = false) {
+    async function askGemini(heardText, extraInstruction = '') {
       const key = apiKeyInput.value.trim();
       if (!key) return addLog('Вставь API ключ!', 'msg-err');
       localStorage.setItem('jimmy_api_key', key);
 
       pushHistory('Собеседник/окружение', heardText);
       const contextBlock = shiftHistory.map(m => `${m.role}: ${m.text}`).join('\n');
-      const prompt = `${SYSTEM_PROMPT}${extraInstruction ? '\nДОП. ЗАДАЧА: ' + extraInstruction : ''}${forceReply ? '\nОБЯЗАТЕЛЬНО ОТВЕТЬ (НЕ ИСПОЛЬЗУЙ SKIP).' : ''}\n\nИСТОРИЯ СМЕНЫ:\n${contextBlock}\n\nНОВАЯ РЕПЛИКА: "${heardText}"`;
+      const prompt = `${SYSTEM_PROMPT}${extraInstruction ? '\nДОП. ЗАДАЧА: ' + extraInstruction : ''}\n\nИСТОРИЯ СМЕНЫ:\n${contextBlock}\n\nНОВАЯ РЕПЛИКА: "${heardText}"`;
 
       const useSearch = needsWebSearch(heardText);
       let lastErr = null;
@@ -203,10 +237,11 @@
           const reply = await callModel(key, model, prompt, useSearch);
           if (!reply || reply.toUpperCase() === 'SKIP') return;
 
-          lastAdvice = reply;
-          pushHistory('Jimmy', reply);
-          addLog('Jimmy: ' + reply, 'msg-jimmy');
-          speak(reply);
+          const cleanText = cleanForSpeech(reply);
+          lastAdvice = cleanText;
+          pushHistory('Jimmy', cleanText);
+          addLog('Jimmy: ' + cleanText, 'msg-jimmy');
+          speak(cleanText);
           return;
         } catch (err) {
           lastErr = err;
@@ -233,14 +268,37 @@
         statusBadge.textContent = 'Внимательно';
         statusBadge.className = 'badge live';
       } else {
-        statusBadge.textContent = 'Слушаю (12ч)';
+        statusBadge.textContent = 'Слушаю';
         statusBadge.className = 'badge live';
       }
     }
 
-    async function handlePhrase(rawText) {
-      const text = rawText.trim();
-      if (!text || text.length < 2) return;
+    function normalizeSpeech(str) {
+      return str
+        .replace(/джими|джиме|джеми|дима/gi, 'Джимми')
+        .replace(/овик|авик|о вик/gi, 'ОВиК')
+        .trim();
+    }
+
+    let phraseBuffer = '';
+    let flushTimer = null;
+
+    function queuePhrase(rawText) {
+      const cleaned = normalizeSpeech(rawText);
+      if (!cleaned || cleaned.length < 2) return;
+      phraseBuffer = phraseBuffer ? (phraseBuffer + ' ' + cleaned) : cleaned;
+      heardPreview.textContent = phraseBuffer;
+
+      clearTimeout(flushTimer);
+      flushTimer = setTimeout(() => {
+        const ready = phraseBuffer;
+        phraseBuffer = '';
+        heardPreview.textContent = '...';
+        handlePhrase(ready);
+      }, 1100);
+    }
+
+    async function handlePhrase(text) {
       const lower = text.toLowerCase();
       addLog('Услышано: ' + text, 'msg-heard');
 
@@ -248,7 +306,7 @@
         pauseUntil = Date.now() + 15000;
         window.speechSynthesis.cancel();
         updateBadge();
-        addLog('Команда «Инженер»: пауза 15 сек.', 'msg-sys');
+        addLog('Команда Инженер: пауза 15 секунд.', 'msg-sys');
         setTimeout(updateBadge, 15200);
         return;
       }
@@ -257,7 +315,7 @@
         mode = 'MUTE';
         window.speechSynthesis.cancel();
         updateBadge();
-        addLog('Команда «Тише»: режим беззвучия (только запоминаю).', 'msg-sys');
+        addLog('Команда Тише: молчу и запоминаю.', 'msg-sys');
         return;
       }
 
@@ -265,7 +323,7 @@
         mode = 'ACTIVE';
         pauseUntil = 0;
         updateBadge();
-        addLog('Команда «Слушай»: активный режим.', 'msg-sys');
+        addLog('Команда Слушай: активный режим.', 'msg-sys');
         speak('Слушаю.');
         return;
       }
@@ -279,7 +337,7 @@
       if (lower.includes('внимательно')) {
         mode = 'WATCH';
         updateBadge();
-        addLog('Команда «Внимательно»: режим наблюдения.', 'msg-sys');
+        addLog('Команда Внимательно: тихое наблюдение.', 'msg-sys');
         speak('Наблюдаю.');
         return;
       }
@@ -287,14 +345,14 @@
       if (lower.includes('надо подумать')) {
         mode = 'ACTIVE';
         updateBadge();
-        await askGemini(text, 'Пользователь сказал "Надо подумать". Сразу дай 1–2 сильных, готовых варианта ответа на последний вопрос собеседника.', true);
+        await askGemini(text, 'Пользователь сказал Надо подумать. Сразу предложи два сильных и чётких варианта ответа на последний вопрос собеседника.');
         return;
       }
 
       if (lower.includes('что думаешь')) {
         mode = 'ACTIVE';
         updateBadge();
-        await askGemini(text, 'Пользователь спросил "Что думаешь?". Дай развернутый (3–4 фразы) разбор текущей ситуации, психологии собеседника и лучшей тактики дальше.', true);
+        await askGemini(text, 'Пользователь спросил Что думаешь. Дай развёрнутый на три предложения разбор ситуации, психологии собеседника и лучшей тактики.');
         return;
       }
 
@@ -309,17 +367,17 @@
       }
 
       if (mode === 'WATCH') {
-        await askGemini(text, 'Ты в режиме "Внимательно": отвечай ТОЛЬКО если заметишь явную ложь, манипуляцию, подвох или критический момент. Иначе верни SKIP.', false);
+        await askGemini(text, 'Ты в режиме Внимательно: отвечай ТОЛЬКО если заметишь явную ложь, манипуляцию или подвох. Иначе верни слово SKIP.');
         return;
       }
 
-      await askGemini(text, '', false);
+      await askGemini(text, 'Отвечай обязательно, живо и кратко (1-2 предложения), не используй SKIP.');
     }
 
     function startRecognition() {
       const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
       if (!SpeechRec) {
-        return addLog('Браузер не поддерживает распознавание речи. Открой через Safari!', 'msg-err');
+        return addLog('Открой суфлер через Safari!', 'msg-err');
       }
       if (recognition) {
         try { recognition.abort(); } catch (_) {}
@@ -327,7 +385,7 @@
 
       recognition = new SpeechRec();
       recognition.lang = 'ru-RU';
-      recognition.continuous = true;
+      recognition.continuous = false; // короткие фразы распознаются в Safari в разы точнее!
       recognition.interimResults = true;
 
       recognition.onstart = () => updateBadge();
@@ -338,8 +396,7 @@
         for (let i = event.resultIndex; i < event.results.length; i++) {
           const transcript = event.results[i][0].transcript;
           if (event.results[i].isFinal) {
-            heardPreview.textContent = '...';
-            handlePhrase(transcript);
+            queuePhrase(transcript);
           } else {
             interim += transcript;
           }
@@ -359,7 +416,7 @@
         if (wantActive) {
           setTimeout(() => {
             if (wantActive) startRecognition();
-          }, 300);
+          }, 120);
         }
       };
 
@@ -377,14 +434,15 @@
       toggleBtn.textContent = 'Остановить Jimmy';
       toggleBtn.className = 'btn-stop';
       requestWakeLock();
-      pickFemaleRussianVoice();
-      speak('Джимми в эфире.');
-      addLog('Смена запущена (экономичный 12-часовой режим).', 'msg-sys');
+      populateVoices();
+      speak('Джимми на связи.');
+      addLog('Смена запущена.', 'msg-sys');
       startRecognition();
     }
 
     function stopJimmy() {
       wantActive = false;
+      clearTimeout(flushTimer);
       window.speechSynthesis.cancel();
       if (recognition) {
         try { recognition.abort(); } catch (_) {}
